@@ -1,6 +1,6 @@
 ### WebJEA
 
 * [System Requirements](System-Requirements)
-* Installation
-* Usage
+* [Installation](Installation)
+* [Usage](Usage)
 * Access Control
