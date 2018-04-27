@@ -2,7 +2,7 @@
 
 A pre-configured DSC configuration file is included with the release.  The steps below should get you to a working configuration.  Bold items in the steps below are defaults, and can be changed, but will require additional modification in the DSC Configuration.
 
-1. Download and extract to **c:\Source**.  DSCDeploy.ps1 should be in this folder.  Adjust **WebJEASourceFolder** if different.
+1. [Download](https://github.com/markdomansky/WebJEA/releases) and extract to **c:\Source**.  DSCDeploy.ps1 should be in this folder.  Adjust **WebJEASourceFolder** if different.
 2. Create an SSL Certificate and note the Thumbprint (no spaces, no hidden characters).
 3. Create a Managed Service Account.  The DSC file uses **domain1\gmsa2$**.  Adjust as appropriate.
 4. Adjust the target folders WebJEAIISURI, WebJEAIISFolder, WebJEAScriptsFolder, WebJEAConfigPath, WebJEALogPath, WebJEA_Nlog_LogFile, WebJEA_Nlog_UsageFile.  See notes below for adjusting the IIS Folder.
