@@ -14,3 +14,10 @@ $(function() {
 });
 ```
 
+### Accessing username and IP of the caller
+
+WebJEA sets `$env:WebJEAUserName` and `$env:WebJEAHostName` within the runspace before executing the script.  You can access these from within your script.
+
+The format of the username and hostname are controlled by IIS.  Most commonly, these are the netbios username and client's IP address, however IIS defines this as a hostname.
+
+_Deprecated: You can also define special parameters `$WebJEAUserName` and `$WebJEAHostName` within the script.  If these are specified, they won't be shown in the UI, but will have data passed to them when the script runs.  This feature is deprecated and will eventually be removed.  Migrate to using the environment variables._
