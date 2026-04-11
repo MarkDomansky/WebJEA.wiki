@@ -1,4 +1,4 @@
-### Concepts
+## Concepts
 
 * WebJEA's is controlled by a json configuration file, by default located at c:\scripts\config.json.
 * Modifying WebJEA's configuration file is done by editing the json file directly.
@@ -26,3 +26,28 @@ Body
 $cred = get-credential
 Invoke-WebRequest -method POST -contenttype 'application/json' -url 'https://fqdn/api/execute' -credential $cred
 ```
+
+## Features
+
+* Take a multi-line input.
+  ```powershell
+  [Parameter()]
+  #WEBJEA-Multiline
+  [string]$StrInput
+  ```
+* To take a date parameter input
+  ```powershell
+  [Parameter()]
+  [datetime]$DTInput
+  ```
+* To take a parameter with date and time input
+  ```powershell
+  [Parameter()]
+	#WEBJEA-DateTime
+  [datetime]$DTInput
+  ```
+* To obtain the authenticated user's username use ```$env:WebJEAUsername```.<br/>
+  _Deprecation Note: Older versions of WebJEA supported a hidden parameter of $WebJEAUsername. Please migrate to using the environment variable._
+* To obtain the authenticated user's hostname use ```$env:WebJEAHostname```.<br/>
+  _Deprecation Note: Older versions of WebJEA supported a hidden parameter of $WebJEAHostname. Please migrate to using the environment variable.  WebJEAHostname typically returns an IP Address.  It is named Hostname because that's what IIS says it is._
+*
