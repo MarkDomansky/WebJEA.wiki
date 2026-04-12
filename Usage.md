@@ -36,6 +36,7 @@ Invoke-WebRequest -method POST -contenttype 'application/json' -url 'https://fqd
   * You can also send these via traditional form post.
 * Variable Types
   * String, Number, Boolean, DateTime, Arrays (String/Number/Boolean/DateTime)
+    * Unless you specify a variable type, it will assume string.  Unsupported types will assume string as well.
   * For multi-line input
     ```powershell
     [Parameter()]
@@ -47,7 +48,6 @@ Invoke-WebRequest -method POST -contenttype 'application/json' -url 'https://fqd
     <!-- TODO: Screenshot -->
   * Array inputs
     ```powershell
-    [Parameter()]
     [string[]]$StrArrInput
     ```
     <!-- TODO: Screenshot -->
@@ -71,13 +71,17 @@ Invoke-WebRequest -method POST -contenttype 'application/json' -url 'https://fqd
   $StrInput2
   ```
   <!-- TODO Add screenshot -->
-* Default values
-  * Default Values
+* Default values are read from the script but can be overridden via form post or querystring as previously described.
+  ```powershell
+  $Parameter1 = 'ABC',
+  $Parameter2 = 123,
+  ```
   <!-- TODO: Add screenshot -->
 * Supported Validation for parameters
   * Required fields
     ```powershell
     [Parameter(Mandatory)]
+    $Param1
     ```
     <!-- TODO: Screenshot -->
   * ValidateSet, ValidateRange, ValidateCount, ValidatePattern
