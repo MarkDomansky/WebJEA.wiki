@@ -29,25 +29,69 @@ Invoke-WebRequest -method POST -contenttype 'application/json' -url 'https://fqd
 
 ## Features
 
-* Take a multi-line input.
+* The onloadscript supports parameter inputs.  See below for how to use querystring inputs.
+* Querystring parameters
+  * You can deeplink directly to a specific script using `https://site/?cmdid=<cmdid from config.json>`.
+  * You can also specify parameters be defining them in the querystring `.../?cmdid=abc&param1=value`.  When received these will be used two ways. 1. as parameter inputs to the onloadscript. 2. as the default values in the form fields.
+  * You can also send these via traditional form post.
+* Variable Types
+  * String, Number, Boolean, DateTime, Arrays (String/Number/Boolean/DateTime)
+  * For multi-line input
+    ```powershell
+    [Parameter()]
+    [string]$StrInput1,
+    [Parameter()]
+    #WEBJEA-Multiline
+    [string]$StrInput2,
+    ```
+    <!-- TODO: Screenshot -->
+  * Array inputs
+    ```powershell
+    [Parameter()]
+    [string[]]$StrArrInput
+    ```
+    <!-- TODO: Screenshot -->
+  * To take a date only parameter input _(default)_
+    ```powershell
+    [Parameter()]
+    [datetime]$DTInput
+    ```
+  * To take a parameter with date and time input
+    ```powershell
+    [Parameter()]
+  	#WEBJEA-DateTime
+    [datetime]$DTInput
+    ```
+    <!-- TODO: Add screenshot -->
+* Specify a HelpMessage value and it will override the parameter name on the form
   ```powershell
+  [Parameter(HelpMessage="Alternate Prompt")]
+  $StrInput1,
   [Parameter()]
-  #WEBJEA-Multiline
-  [string]$StrInput
+  $StrInput2
   ```
-* To take a date parameter input
-  ```powershell
-  [Parameter()]
-  [datetime]$DTInput
-  ```
-* To take a parameter with date and time input
-  ```powershell
-  [Parameter()]
-	#WEBJEA-DateTime
-  [datetime]$DTInput
-  ```
+  <!-- TODO Add screenshot -->
+* Default values
+  * Default Values
+  <!-- TODO: Add screenshot -->
+* Supported Validation for parameters
+  * Required fields
+    ```powershell
+    [Parameter(Mandatory)]
+    ```
+    <!-- TODO: Screenshot -->
+  * ValidateSet, ValidateRange, ValidateCount, ValidatePattern
+    <!-- TODO: Expand and add screenshots -->
 * To obtain the authenticated user's username use ```$env:WebJEAUsername```.<br/>
   _Deprecation Note: Older versions of WebJEA supported a hidden parameter of $WebJEAUsername. Please migrate to using the environment variable._
 * To obtain the authenticated user's hostname use ```$env:WebJEAHostname```.<br/>
   _Deprecation Note: Older versions of WebJEA supported a hidden parameter of $WebJEAHostname. Please migrate to using the environment variable.  WebJEAHostname typically returns an IP Address.  It is named Hostname because that's what IIS says it is._
-*
+* These features are **NOT SUPPORTED** at this time.
+  * Dynamic Parameters
+  * ParameterSets - _on the roadmap_
+  * ValidateScript
+  * ShouldProcess - _considering_
+  * SecureString and Credential Inputs - _on the roadmap_
+
+> [!NOTE]
+> WebJEA currently uses a hand-written script parser, so it can be easily broken.  I plan to migrate to using PowerShell as the script parser, but that will take some time.  Keep your parameter definitions simple.
