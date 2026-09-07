@@ -1,101 +1,59 @@
+# Usage
+
+> **This page is generated.** It mirrors [`docs/Usage.md`](https://github.com/MarkDomansky/WebJEA/blob/master/docs/Usage.md) in the [WebJEA repository](https://github.com/MarkDomansky/WebJEA). Edits made here are overwritten by the next sync - please open a pull request against `docs/` instead.
+
 ## Concepts
 
-* WebJEA's is controlled by a json configuration file, by default located at c:\scripts\config.json.
-* Modifying WebJEA's configuration file is done by editing the json file directly.
-* The top-level settings:
-  * Page Title
-  * Log Parameters (by default, can be overridden per command)
-  * Default Access groups (groups that will have access to all commands)
-* Commands - Each command contains a name and set of optional features.
-  * Synopsis - recommended only for landing pages, is a pure html section of text and works well to direct the user to where they need to go.  If specified, it will override what is found in the script.
-  * Script - this is the script the form will be generated from.  It does not support Parameter Sets but does support most advanced function features
-  * Onload Script - this script will run when the page for the command is loaded
-  * Log Parameters - override whether this script logs parameters.
-  * Permitted Groups - a list of local or domain, users or groups that should have access to this command.  The format is domain\user.
+* WebJEA is controlled by a JSON configuration file, `config.json`, located in
+  your scripts folder (the `ScriptsPath` you chose during
+  [installation](Installation), e.g. `c:\webjea\config.json`).
+* The file has a JSON schema (`schemas/` in this repository). Keep the `$schema`
+  line in your config and editors like VS Code will validate and autocomplete it
+  as you edit.
+* You can also edit the file with the
+  [WebJEAConfig](https://www.powershellgallery.com/packages/WebJEAConfig)
+  PowerShell module ([repo](https://github.com/markdomansky/WebJEAConfig)), which
+  wraps the file in basic Get/Set/New/Remove cmdlets:
+  * Open the file with `Open-WebJEAFile`
+  * Make changes with `Get`/`Set-Config` and `Get`/`Set`/`New`/`Remove-Command`
+  * Save with `Save-WebJEAFile`
 
-## API
+## Top-level settings
 
-```powershell
-Body
-@{
-  cmdid = 'apitest'
-  parameters = @{
-    Identity = 'ABC'
-  }
-}
-$cred = get-credential
-Invoke-WebRequest -method POST -contenttype 'application/json' -url 'https://fqdn/api/execute' -credential $cred
-```
+| Setting | Description |
+| ------- | ----------- |
+| `Title` | The page title displayed in WebJEA. |
+| `BasePath` | Default folder for scripts referenced with a relative path. `Deploy.ps1` sets this to your `ScriptsPath`. |
+| `LogParameters` | Whether form inputs are written to the audit log. Default `true`; can be overridden per command. |
+| `PermittedGroups` | Default access groups, in `domain\group` format. Members have access to **all** commands. |
+| `ShowVerbose` | Show verbose output when a command is run by a member of the global permitted groups. Default `true`. |
+| `DefaultCommandId` | `Id` of the command to display by default. |
+| `HtmlLanguage` | Language for HTML output, used by screen readers and assistive technologies. Default `en-US`. |
+| `SendTelemetry` | Anonymized usage statistics. Set `false` to disable. |
+| `Commands` | The list of commands — see below. |
 
-## Features
+## Commands
 
-* The onloadscript supports parameter inputs.  See below for how to use querystring inputs.
-* Querystring parameters
-  * You can deeplink directly to a specific script using `https://site/?cmdid=<cmdid from config.json>`.
-  * You can also specify parameters be defining them in the querystring `.../?cmdid=abc&param1=value`.  When received these will be used two ways. 1. as parameter inputs to the onloadscript. 2. as the default values in the form fields.
-  * You can also send these via traditional form post.
-* Variable Types
-  * String, Number, Boolean, DateTime, Arrays (String/Number/Boolean/DateTime)
-    * Unless you specify a variable type, it will assume string.  Unsupported types will assume string as well.
-  * For multi-line input
-    ```powershell
-    [Parameter()]
-    [string]$StrInput1,
-    [Parameter()]
-    #WEBJEA-Multiline
-    [string]$StrInput2,
-    ```
-    <!-- TODO: Screenshot -->
-  * Array inputs
-    ```powershell
-    [string[]]$StrArrInput
-    ```
-    <!-- TODO: Screenshot -->
-  * To take a date only parameter input _(default)_
-    ```powershell
-    [Parameter()]
-    [datetime]$DTInput
-    ```
-  * To take a parameter with date and time input
-    ```powershell
-    [Parameter()]
-  	#WEBJEA-DateTime
-    [datetime]$DTInput
-    ```
-    <!-- TODO: Add screenshot -->
-* Specify a HelpMessage value and it will override the parameter name on the form
-  ```powershell
-  [Parameter(HelpMessage="Alternate Prompt")]
-  $StrInput1,
-  [Parameter()]
-  $StrInput2
-  ```
-  <!-- TODO Add screenshot -->
-* Default values are read from the script but can be overridden via form post or querystring as previously described.
-  ```powershell
-  $Parameter1 = 'ABC',
-  $Parameter2 = 123,
-  ```
-  <!-- TODO: Add screenshot -->
-* Supported Validation for parameters
-  * Required fields
-    ```powershell
-    [Parameter(Mandatory)]
-    $Param1
-    ```
-    <!-- TODO: Screenshot -->
-  * ValidateSet, ValidateRange, ValidateCount, ValidatePattern
-    <!-- TODO: Expand and add screenshots -->
-* To obtain the authenticated user's username use ```$env:WebJEAUsername```.<br/>
-  _Deprecation Note: Older versions of WebJEA supported a hidden parameter of $WebJEAUsername. Please migrate to using the environment variable._
-* To obtain the authenticated user's hostname use ```$env:WebJEAHostname```.<br/>
-  _Deprecation Note: Older versions of WebJEA supported a hidden parameter of $WebJEAHostname. Please migrate to using the environment variable.  WebJEAHostname typically returns an IP Address.  It is named Hostname because that's what IIS says it is._
-* These features are **NOT SUPPORTED** at this time.
-  * Dynamic Parameters
-  * ParameterSets - _on the roadmap_
-  * ValidateScript
-  * ShouldProcess - _considering_
-  * SecureString and Credential Inputs - _on the roadmap_
+Each entry in `Commands` exposes one script as a web form.
 
-> [!NOTE]
-> WebJEA currently uses a hand-written script parser, so it can be easily broken.  I plan to migrate to using PowerShell as the script parser, but that will take some time.  Keep your parameter definitions simple.
+| Setting | Description |
+| ------- | ----------- |
+| `Id` | **Required.** Unique identifier, used in the URL (`?id=<value>`). |
+| `DisplayName` | Friendly name presented to users. |
+| `Synopsis` | Description shown on the dashboard beneath the command title. May contain HTML, which makes it a good way to point users at the right command. If specified, it overrides the synopsis found in the script. |
+| `Script` | The script the form is generated from, and which runs on submit. Parameter sets are **not** supported; most other advanced function features are. |
+| `OnloadScript` | Script executed when the command's page loads. It should take no parameters and return quickly. |
+| `LogParameters` | Override the config-level `LogParameters` for this command. |
+| `PermittedGroups` | Users or groups with access to this command, local or domain, in `domain\user` format. `*` grants access to all users. |
+| `RenderMode` | How the command's output is rendered: `Legacy` or `Markdown`. |
+
+## Access control
+
+A user sees only the commands they have access to. Access comes from the
+top-level `PermittedGroups` (which applies to every command) plus the command's
+own `PermittedGroups`. Group and user names are resolved against Active Directory
+by the application pool identity, so that account must be able to read AD.
+
+Remember that scripts execute as the application pool identity, not as the
+signed-in user — `PermittedGroups` decides who may *invoke* a script, and the
+service account decides what that script *can do*.

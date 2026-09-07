@@ -1,58 +1,156 @@
 # Installation
 
-## Requirements
+> **This page is generated.** It mirrors [`docs/Installation.md`](https://github.com/MarkDomansky/WebJEA/blob/master/docs/Installation.md) in the [WebJEA repository](https://github.com/MarkDomansky/WebJEA). Edits made here are overwritten by the next sync - please open a pull request against `docs/` instead.
 
-* Windows Server
-  * Tested on 2022/2025, but any supported Windows Server OS should be fine
-  * I've not tested on Windows 11, but I hear it does work, however Windows 11 limits the number of inbound connections.
-* Hardware Requirements
-  * More than a potato, less than a super computer.  CPU/RAM requirements will depend on your workload, but generally 2-cores and 8GB of RAM will get you far.
-* Strongly Recommended: Domain joined
-  * Authentication still requires Windows Integrated Auth, so domain joined
-* Strongly Recommended: SSL Certificate
-* Strongly Recommended: group Managed Service Account (gMSA)
-  * This works fine with a traditional user/service account, but a gMSA is more secure.  Some work is still needed in the install script to support legacy service accounts.
+WebJEA ships with `Deploy.ps1`, which installs and configures a complete
+IIS-hosted deployment: it installs the Windows features and DSC modules it needs,
+creates the IIS site and application pool, copies the site files, lays down a
+starter configuration, and optionally configures HTTPS.
 
-## Install
+`Deploy.ps1` is driven by a settings file — you do not edit the script itself.
+`settings.template.jsonc` ships alongside it as a starting point.
 
-1. Create/Install an SSL Certificate and note the Thumbprint (ensure no spaces, no hidden characters).
-    * _For development environments, you can generate a quick self-signed cert with: `New-SelfSignedCertificate -DnsName "$env:computername.$env:userdnsdomain" -CertStoreLocation Cert:\LocalMachine\my`_
-2. Create a group Managed Service Account or dedicated service account. Instructions for gMSA setup are below.
-   1. Verify the KDS root key has been deployed `($null -ne (Get-KdsRootKey))`
-   2. If the command above returns `True`, you're good to go. If not, See [Microsoft Learn](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-managed-service-accounts/group-managed-service-accounts/create-the-key-distribution-services-kds-root-key) for how to deploy the KDS root key.  Find more information on [gMSA pre-reqs at Microsoft Learn as well](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-managed-service-accounts/group-managed-service-accounts/manage-group-managed-service-accounts?tabs=aduc).
-   3. Create a gMSA `New-ADServiceAccount -Name <gMSAName> -DNSHostName <gMSAName>.<domain> -PrincipalsAllowedToRetrieveManagedPassword <SecurityGroupOrComputerNames>`<br/>
-   _Note: You may need to add $ to the end of each computername_
-   4. On each server to run WebJEA, install the service account with `Install-ADServiceAccount <gMSAName>` and then verify the gMSA works properly with `Test-ADServiceAccount -Identity <gMSAName>`.<br/>
-   _Note: You may need to add $ to the end of the gMSAName._
-3. [Download](https://github.com/markdomansky/WebJEA/releases) the latest release and extract to a folder.
-4. In the extracted folder, `copy settings.template.jsonc settings.jsonc` and modify `settings.jsonc` to your environment.  Be sure to set your gMSA or service account and the SSL Certificate Thumbprint.<br/>
-_Important: 2026+ versions of WebJEA now run in their own IIS Site at the root.  There is a setting to enable redirects from the previous /webjea folder._
-5. Open a PowerShell session as Administrator, run `Deploy.ps1 -settingsfile settings.jsonc` to install WebJEA.<br/>_If you receive an error about signed scripts, you can bypass execution policy for the deployment with `set-executionpolicy bypass -scope process`_
-6. Reboot after the install process completes.
+## Typical/Recommended installation
 
-> [!NOTE]
-> _There's an ordering issue with the install script I haven't yet resolved.  After rebooting, Run `Deploy.ps1 -settingsfile settings.jsonc` again.  If the site still does not work, check that the Default application pool and website are stopped and the WebJEA application pool/website are started.  If you identify the issue, please let me know by opening an issue. Thanks_
+1. [Download](https://github.com/markdomansky/WebJEA/releases) the release zip and
+   extract it on the server, e.g. to `C:\Source`. `Deploy.ps1`,
+   `settings.template.jsonc` and the `site` folder are in the root of the zip;
+   `Deploy.ps1` deploys the `site` folder sitting next to it, so keep them
+   together.
+2. Create an SSL certificate covering the FQDN users will browse to, import it
+   into the `LocalMachine\My` store **with its private key**, and note the
+   thumbprint (no spaces, no hidden characters). *Optional but strongly
+   recommended — see
+   [System Requirements](System-Requirements#certificate-recommended).*
+3. Create a group Managed Service Account (gMSA) for the application pool to run
+   as — see [Creating a gMSA](#creating-a-gmsa) below. A standard AD user account
+   with a password also works.
+4. Copy `settings.template.jsonc` to e.g. `settings.jsonc` and fill it in — every
+   setting is described in the [settings reference](#settings-reference) below.
+5. From an **elevated** PowerShell prompt on the target server, run:
 
+   ```powershell
+   .\Deploy.ps1 -SettingsFile .\settings.jsonc
+   ```
 
-You can now go to https://\<fqdn-of-cert\>/.  By default, local administrators of the machine has access to all pages, but this can be customized in `config.json`.  The default page should run and you should see a sample page with all of the major features of WebJEA.
+   Add `-TestOnly` to see what would change without changing it, or restrict the
+   run to part of the deployment with `-OnlySections` (see
+   [Deploy.ps1 options](#deployps1-options)).
 
-**Congratulations! WebJEA is now deployed!  Create a script, update config.json, and enjoy automated bliss!**
+While not strictly required, a reboot is recommended after deployment, as is
+running Windows Update — several web components are installed during the run.
 
-### Load balancing
+After the reboot, browse to `https://<your SiteFQDN>/`. By default, machine local
+administrators have access to the default page. It should execute and display a
+form demonstrating all of the major features of WebJEA.
 
-While not directly tested, WebJEA should work fine behind a load balancer.  You'll need some sort of session persistence. IP or cookie persistence should be fine.
+## Settings reference
 
-### Warnings and Errors
+These are the keys in `settings.template.jsonc`. The file is JSON with comments
+(`jsonc`) — set your editor's language mode to JSONC so the comments render
+correctly.
 
-During the install, you'll likely see this warning:
+| Setting | Description |
+| ------- | ----------- |
+| `SiteName` | Name of the IIS site to create. |
+| `SitePath` | Folder to create the IIS site in, e.g. `C:\inetpub\webjea`. The `site` folder from the release is copied here. |
+| `SiteFQDN` | Binding FQDN for the website. Must match the name on your SSL certificate. For HTTP only, `*` is accepted. |
+| `AppPoolName` | Name of the IIS application pool to create. |
+| `AppPoolUserName` | Application pool identity. A gMSA (trailing `$`, empty password) is strongly recommended; see [Creating a gMSA](#creating-a-gmsa). **Scripts execute as this account.** |
+| `AppPoolPassword` | Password for `AppPoolUserName`. Leave empty for a gMSA. Storing a password here is one more reason to prefer a gMSA. |
+| `AppPoolLoadUserProfile` | Must be `true` if your scripts create and import remote PSSessions. `false` is marginally more secure. |
+| `ScriptsPath` | Where WebJEA's scripts and `config.json` are placed, e.g. `c:\webjea`. **If the folder already contains files, this step is skipped** so your customizations are never overwritten. |
+| `LogPath` | Folder for WebJEA's log files. |
+| `LogFile` | Application log file name, e.g. `webjea.log`. |
+| `LogUsageFile` | Simplified usage log, e.g. `webjea-usage.log` — a flat format suited to importing into Excel or another analysis tool. |
+| `CertThumbprint` | Thumbprint of a certificate in the `LocalMachine\My` store covering `SiteFQDN`, imported with its private key. **If empty or invalid, HTTPS is not configured and the site is served over HTTP.** |
+| `RedirectPort80To443` | Redirect HTTP to HTTPS. Only applied when `CertThumbprint` is set and valid. |
+| `EnableBackwardCompatibility` | Adds a URL Rewrite rule issuing a 301 from `/WebJEA/*` to the root path. Needed only when migrating from an older release that was installed as a `/WebJEA` sub-application; leave `false` for a fresh install. |
+| `DisableDefaultWebsite` | Disables the IIS Default Web Site. Recommended — it usually listens on port 80 and will otherwise conflict with the WebJEA site. Set `false` to keep it, and change the port on one of the two. |
+
+## Deploy.ps1 options
+
+| Parameter | Purpose |
+| --------- | ------- |
+| `-SettingsFile <path>` | **Required.** The settings file described above. |
+| `-TestOnly` | Evaluate every step and report what would change, without changing anything. Run this first. |
+| `-OnlySections <names>` | Restrict the run to one or more of `PowerShell`, `Server`, `WebServer`, `WebJEA`, `Finalize` (default `All`). |
+| `-OnlyReturnSteps` | Print the deployment steps without executing them. |
+| `-OnlyReturnSettings` | Print the resolved settings without executing anything — handy for confirming the file parsed as you expect. |
+
+The sections run in order:
+
+| Section | Does |
+| ------- | ---- |
+| `PowerShell` | NuGet package provider, WinRM, and the DSC resource modules the rest of the run depends on. |
+| `Server` | Windows/IIS features, URL Rewrite, **copies the `site` folder to `SitePath`**, and seeds `ScriptsPath` (skipped if that folder already has files). |
+| `WebServer` | The IIS site, application pool and identity, bindings, certificate and HTTP→HTTPS redirect. |
+| `WebJEA` | Sets `basePath` in `config.json` to your `ScriptsPath`. |
+| `Finalize` | Restarts IIS so every change takes effect. |
+
+## Creating a gMSA
+
+If your domain has never used gMSAs, create the KDS root key first (once per
+forest). The `-EffectiveTime` in the past makes the key usable immediately
+instead of after the normal 10-hour replication wait — acceptable in a
+single-DC or lab domain, but in production prefer `Add-KdsRootKey -EffectiveImmediately`
+and wait out the interval:
+
 ```powershell
-WARNING: LCM state is changed by non-DSC operations. If you wish to change the state of LCM, please use Remove-DscConfigurationDocument cmdlet.
+Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10))
 ```
-This is expected and can be disregarded.  Deploy.ps1 uses Invoke-DSCResource without using the LCM.
 
-If the script unexpectedly errors during deploy.ps1, and you try to rerun deploy.ps1, you may receive an error about the DSC service already running.  A reboot will resolve that.
-#TODO Get the exact error message.****
+Then create the account and allow the web server to retrieve its password:
 
-## Config.json
+```powershell
+New-ADServiceAccount -Name gmsa1 `
+    -DNSHostName gmsa1.domain1.local `
+    -PrincipalsAllowedToRetrieveManagedPassword webserver1$
 
-See [Config](Config.md) for information on editing the config file.
+# Run this on the web server itself:
+Install-ADServiceAccount gmsa1
+```
+
+Grant the gMSA whatever permissions your scripts will need — start with none and
+add as required. In your settings file, use
+`"AppPoolUserName": "domain1\\gmsa1$"` with an empty `AppPoolPassword`.
+
+## Installing to a sub-folder
+
+There is no technical requirement for WebJEA to be installed as its own IIS site.
+`Deploy.ps1` creates one because that is the configuration it can set up
+reliably; if you need WebJEA under an existing site instead, create the virtual
+directory and application yourself and point it at the deployed `site` folder.
+That arrangement is outside what `Deploy.ps1` manages.
+
+If you are moving *from* such a sub-application layout (`/WebJEA`) to a dedicated
+site, set `EnableBackwardCompatibility` to `true` so existing bookmarks and links
+in ticketing systems keep working.
+
+## What's in the release
+
+* The compiled WebJEA site files (`site`)
+* The deployment script (`Deploy.ps1`)
+* The settings template (`settings.template.jsonc`)
+* Starter configuration and demo scripts
+
+## Upgrading
+
+In-place upgrades are straightforward: drop the new `site` files over the
+deployed site folder. Changes take effect immediately; no `iisreset` is required.
+
+**Back up your configuration first.** The site folder holds `web.config` and
+`nlog.config`, which you may well have customized, and a file copy replaces them
+with the release's versions. Your `config.json` is safe as long as it lives in
+`ScriptsPath` outside the site folder, which is where `Deploy.ps1` puts it.
+
+Re-running `Deploy.ps1` is also supported, with the same caveat and one more: the
+site-copy step deliberately has no checksum test, so it **always overwrites** the
+site folder, and it belongs to the `Server` section (not `WebJEA`). To refresh
+only the site files:
+
+```powershell
+.\Deploy.ps1 -SettingsFile .\settings.jsonc -OnlySections Server,Finalize
+```
+
+Re-apply your `web.config` and `nlog.config` changes afterwards.

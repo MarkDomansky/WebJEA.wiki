@@ -1,23 +1,40 @@
 # Tips
 
-This is general tips on how to do things that WebJEA doesn't currently support.
+> **This page is generated.** It mirrors [`docs/Tips.md`](https://github.com/MarkDomansky/WebJEA/blob/master/docs/Tips.md) in the [WebJEA repository](https://github.com/MarkDomansky/WebJEA). Edits made here are overwritten by the next sync - please open a pull request against `docs/` instead.
 
-## Adding a password field.
-Sometimes you want to add a password field.  You only have to add a small bit to startup.js
+General tips on how to do things that WebJEA doesn't currently support.
 
-### startup.js
-Replace *FieldName* with the name of the variable **in both places**.  If you use something generic like $Password, just replace *FieldName* with *Password* and you can use it in multiple scripts easily.  If you want to support multiple fields, just repeate the middle line multiple times with each field name you want to replace.
+## Adding a password field
+
+Sometimes you want a form field to be masked. WebJEA renders parameters as plain
+text inputs, but each input's `id` is the parameter name, so a small addition to
+`resources/startup.js` (in the deployed site folder) can switch chosen fields to
+password inputs.
+
+Replace `Password` with the name of the parameter you want masked. If you use a
+generic name such as `$Password` across your scripts, one entry covers all of
+them; add more names to the array to mask several fields.
 
 ```js
-$(function() {
-   $('#psparam_FieldName').clone().attr('type','password').insertAfter('#psparam_FieldName').prev().remove();
+// startup.js — mask the listed parameter names
+$(function () {
+    var maskedFields = ['Password']; // add each parameter name to mask
+
+    maskedFields.forEach(function (name) {
+        // The rendered id is the parameter name. The [id$=] fallback also
+        // matches if a future layout nests the inputs in a naming container.
+        $('#' + name + ', input[id$="_' + name + '"]')
+            .filter('input[type="text"]')
+            .attr('type', 'password');
+    });
 });
 ```
 
-### Accessing username and IP of the caller
+The form is rendered server-side, so the controls already exist when the document
+is ready — no need to watch for them.
 
-WebJEA sets `$env:WebJEAUserName` and `$env:WebJEAHostName` within the runspace before executing the script.  You can access these from within your script.
-
-The format of the username and hostname are controlled by IIS.  Most commonly, these are the netbios username and client's IP address, however IIS defines this as a hostname.
-
-_Deprecated: You can also define special parameters `$WebJEAUserName` and `$WebJEAHostName` within the script.  If these are specified, they won't be shown in the UI, but will have data passed to them when the script runs.  This feature is deprecated and will eventually be removed.  Migrate to using the environment variables._
+**This is presentation only.** Masking the input stops someone reading the value
+over the user's shoulder; it does not change how the value is transmitted or
+handled. Set `LogParameters` to `false` on any command taking a secret (see
+[Usage](Usage)), or the value is written to the audit log in clear text, and
+make sure the site is served over HTTPS.
